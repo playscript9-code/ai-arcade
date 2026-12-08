@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보상 로봇 훈련소 – 강화학습 놀이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#2d3142; --muted:#6b7080; --line:#e6e8ef; --card:#fafbfd;
+    --mint:#c9f0e1; --sky:#d6e9ff; --peach:#ffe1d1; --lemon:#fff3c4; --lilac:#e8e0ff; --rose:#ffd9e2;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:#fff;color:var(--ink);font-family:"Gowun Dodum",system-ui,sans-serif;font-size:14px;overflow:hidden}
+  h1,h3,button,.jua{font-family:"Jua","Gowun Dodum",sans-serif;font-weight:400}
+  .app{height:100vh;display:flex;flex-direction:column;padding:10px 16px;gap:8px}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:24px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  main{flex:1;min-height:0;display:flex;gap:14px}
+  .left{display:flex;flex-direction:column;gap:6px;min-height:0}
+  #board{height:calc(100vh - 130px);max-height:calc(100vw - 480px);aspect-ratio:1/1;width:auto;
+         border:2px solid var(--line);border-radius:14px;display:block}
+  #board.edit{cursor:crosshair;border-color:#c99a00}
+  .statbar{display:flex;gap:6px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 6px;text-align:center;font-size:12px;color:var(--muted);white-space:nowrap}
+  .stat b{font-family:"Jua";font-size:19px;color:var(--ink);margin-right:3px}
+  .right{flex:1;min-width:380px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .tab{background:#fff;border:2px solid var(--line);border-radius:10px;padding:5px 2px;font-size:clamp(12px,1.15vw,15px);white-space:nowrap;overflow:hidden;cursor:pointer;color:var(--ink)}
+  .tab.on{border-color:var(--ink);background:var(--lemon)}
+  .q{margin-top:6px;font-size:13px;background:var(--lilac);border-radius:10px;padding:5px 10px}
+  .btns{display:flex;gap:6px}
+  .btns button{flex:1;border:none;border-radius:12px;padding:8px 4px;font-size:clamp(14px,1.35vw,16px);white-space:nowrap;cursor:pointer;color:var(--ink)}
+  button:active{transform:scale(.97)}
+  .opts{display:flex;gap:6px 12px;align-items:center;margin-top:6px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+  .opts label{display:flex;gap:4px;align-items:center;cursor:pointer}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .seg button{border:none;background:#fff;padding:3px 8px;font-size:13px;cursor:pointer;color:var(--ink)}
+  .seg button.on{background:var(--sky)}
+  .msg{font-family:"Jua";font-size:16px;min-height:22px;margin-top:4px}
+  .ptabs{display:flex;gap:4px;margin-bottom:6px}
+  .ptabs button{flex:1;border:none;border-radius:10px 10px 0 0;background:#eef0f5;padding:5px 4px;font-size:15px;cursor:pointer;color:var(--muted)}
+  .ptabs button.on{background:var(--lilac);color:var(--ink)}
+  .pane{display:none} .pane.on{display:block}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+  .sl{display:grid;grid-template-columns:auto 1fr 34px;gap:6px;align-items:center;margin:2px 0}
+  .sl label{font-size:13px;white-space:nowrap}
+  .sl output{font-family:"Jua";font-size:15px;text-align:right}
+  .sl.wide{grid-template-columns:110px 1fr 40px}
+  input[type=range]{width:100%;min-width:50px;accent-color:#7b5fd6}
+  .hint{font-size:12px;color:var(--muted);margin:3px 0 0}
+  .toolrow{display:flex;flex-wrap:wrap;gap:5px}
+  .tool{background:#fff;border:2px solid var(--line);border-radius:10px;padding:4px 8px;font-size:14px;cursor:pointer;color:var(--ink)}
+  .tool.on{border-color:var(--ink);background:var(--lemon)}
+  .chartcard{flex:1;min-height:80px;display:flex;flex-direction:column}
+  #chart{flex:1;width:100%;min-height:0;display:block}
+  @media (max-width:820px){
+    body{overflow:auto} .app{height:auto} main{flex-direction:column}
+    #board{height:auto;width:100%;max-height:none} .right{min-width:0} .chartcard{height:150px;flex:none}
+    .grid2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🤖 보상 로봇 훈련소</h1>
+    <p>규칙은 안 알려줘요. <b>점수</b>만 주면 로봇이 스스로 배터리 🔋 가는 길을 배워요!</p>
+  </header>
+
+  <main>
+    <div class="left">
+      <canvas id="board" width="560" height="560"></canvas>
+      <div class="statbar">
+        <div class="stat"><b id="sEp">0</b>판 훈련</div>
+        <div class="stat"><b id="sRate">-</b>최근 20판 성공</div>
+        <div class="stat"><b id="sScore">0</b>이번 판 점수</div>
+        <div class="stat"><b id="sSteps">0</b>걸음</div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <div class="tabs" id="tabs"></div>
+        <div class="q" id="question"></div>
+      </div>
+
+      <div class="card">
+        <div class="btns">
+          <button id="btnAuto" style="background:var(--mint)">▶ 훈련 시작</button>
+          <button id="btnOne" style="background:var(--sky)">한 판만</button>
+          <button id="btnTest" style="background:var(--lemon)">🏁 실력 테스트</button>
+          <button id="btnReset" style="background:var(--rose)">🔄 처음부터</button>
+        </div>
+        <div class="opts">
+          <span>속도</span>
+          <span class="seg" id="speed">
+            <button data-s="0">🐢 천천히</button><button data-s="1" class="on">🐇 보통</button><button data-s="2">🚀 빠르게</button><button data-s="3">⚡ 번개</button>
+          </span>
+          <label><input type="checkbox" id="showBrain"> 🧠 로봇 생각 보기</label>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="ptabs">
+          <button data-p="reward" class="on">🍬 점수표</button>
+          <button data-p="brain">🧪 로봇 성격</button>
+          <button data-p="map">🛠️ 맵 꾸미기</button>
+        </div>
+
+        <div class="pane on" id="p-reward">
+          <div class="grid2">
+            <div class="sl"><label>🔋 배터리 도착</label><input type="range" id="r-goal" min="0" max="20" step="1"><output id="o-goal"></output></div>
+            <div class="sl"><label>🕳️ 구덩이 빠짐</label><input type="range" id="r-trap" min="-20" max="0" step="1"><output id="o-trap"></output></div>
+            <div class="sl"><label>👣 한 걸음마다</label><input type="range" id="r-step" min="-3" max="1" step="0.5"><output id="o-step"></output></div>
+            <div class="sl"><label>⭐ 반짝별 밟기</label><input type="range" id="r-star" min="0" max="5" step="0.5"><output id="o-star"></output></div>
+            <div class="sl"><label>🍎 사과 먹기</label><input type="range" id="r-apple" min="0" max="10" step="1"><output id="o-apple"></output></div>
+            <div class="sl"><label>💧 물웅덩이</label><input type="range" id="r-water" min="-5" max="0" step="0.5"><output id="o-water"></output></div>
+            <div class="sl"><label>🧱 벽에 쿵</label><input type="range" id="r-bump" min="-5" max="0" step="0.5"><output id="o-bump"></output></div>
+            <div class="sl"><label>🧲 배터리와 가까워짐</label><input type="range" id="r-near" min="0" max="2" step="0.5"><output id="o-near"></output></div>
+            <div class="sl"><label>🔁 왔던 칸 또 가기</label><input type="range" id="r-revisit" min="-3" max="0" step="0.5"><output id="o-revisit"></output></div>
+            <div class="sl"><label>⏰ 시간 초과</label><input type="range" id="r-timeout" min="-20" max="0" step="1"><output id="o-timeout"></output></div>
+          </div>
+          <p class="hint">⭐ 별은 밟을 때마다 점수 · 🍎 사과는 한 판에 한 번만 · 🧲 배터리에 한 칸 가까워지면 +, 멀어지면 −</p>
+        </div>
+
+        <div class="pane" id="p-brain">
+          <div class="sl wide"><label>🔍 호기심</label><input type="range" id="p-eps" min="0" max="1" step="0.01"><output id="o-eps"></output></div>
+          <label class="opts" style="margin:0 0 2px"><input type="checkbox" id="decay" checked> 훈련할수록 호기심 조금씩 줄이기</label>
+          <div class="sl wide"><label>📚 배우는 속도</label><input type="range" id="p-alpha" min="0.05" max="1" step="0.05"><output id="o-alpha"></output></div>
+          <div class="sl wide"><label>🔭 미래 생각</label><input type="range" id="p-gamma" min="0" max="0.99" step="0.01"><output id="o-gamma"></output></div>
+          <p class="hint">호기심 = 아무 데나 가 보는 정도 · 배우는 속도 = 새 경험을 얼마나 믿을지 · 미래 생각 = 나중 점수를 얼마나 중요하게 볼지</p>
+        </div>
+
+        <div class="pane" id="p-map">
+          <div class="toolrow" id="tools">
+            <button class="tool" data-t="#">🧱 벽</button>
+            <button class="tool" data-t="X">🕳️ 구덩이</button>
+            <button class="tool" data-t="G">🔋 배터리</button>
+            <button class="tool" data-t="*">⭐ 별</button>
+            <button class="tool" data-t="A">🍎 사과</button>
+            <button class="tool" data-t="W">💧 물</button>
+            <button class="tool" data-t="S">🤖 출발</button>
+            <button class="tool" data-t=".">🧽 지우개</button>
+          </div>
+          <p class="hint">도구를 고르고 훈련장 칸을 눌러요. 로봇의 뇌는 그대로라서 바뀐 맵에 다시 적응하는 모습을 볼 수 있어요.</p>
+        </div>
+      </div>
+
+      <div class="card chartcard">
+        <h3>📈 판마다 받은 점수 <span style="font-size:12px;color:var(--muted);font-family:'Gowun Dodum'">· 주황 선(10판 평균)이 올라가면 배우는 중!</span></h3>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const N = 7, MAX_STEPS = 100;
+  const ACTS = [[-1,0],[0,1],[1,0],[0,-1]], ARROW = ['↑','→','↓','←'];
+  const RKEYS = ['goal','trap','step','star','apple','water','bump','near','revisit','timeout'];
+  const BASE = {goal:10,trap:-10,step:-1,star:0,apple:0,water:0,bump:0,near:0,revisit:0,timeout:0};
+
+  const MISSIONS = [
+    { name:'1 · 첫 훈련', map:["S..#...","...#...","...#.#.",".....#.","##.###.",".......","...#..G"], r:{},
+      q:'처음엔 로봇이 헤매요. 몇 판쯤 지나면 곧장 배터리로 갈까요? 그래프가 언제 올라가는지 찾아보세요.' },
+    { name:'2 · 구덩이 다리', map:[".......",".......",".......",".......",".......",".......","SXXXXXG"], r:{},
+      q:'구덩이 옆 지름길로 갈까요, 돌아갈까요? 구덩이 점수를 -20으로 바꾸면 어떻게 될까요?' },
+    { name:'3 · 꼼수 로봇', map:["S......","..*....",".......","...#...",".......",".......","......G"], r:{star:3},
+      q:'로봇이 별 주변만 맴돌아요(보상 해킹)! 어떤 점수를 바꾸면 다시 배터리로 갈까요?' },
+    { name:'4 · 미로 탈출', map:["S.#....",".##.##.","....#..","##.##.#","...#...",".#...#.",".#.#.#G"], r:{},
+      q:'🧲 "배터리와 가까워짐"을 +1로 올리면 미로를 더 빨리 배울까요? 판 수를 비교해 보세요.' },
+  ];
+
+  let grid, start, Q, visits, dist, ep, history, episodes, mission=0;
+  let running=false, testing=false, last=0, speed=1, tool=null;
+
+  const $ = id => document.getElementById(id);
+  const R={}, O={};
+  RKEYS.forEach(k=>{ R[k]=$('r-'+k); O[k]=$('o-'+k); });
+  ['eps','alpha','gamma'].forEach(k=>{ R[k]=$('p-'+k); O[k]=$('o-'+k); });
+  const v = k => parseFloat(R[k].value);
+  function sync(){ for (const k in R){ const x=v(k); O[k].textContent = (RKEYS.includes(k)&&x>0?'+':'')+x; } }
+  for (const k in R) R[k].addEventListener('input', sync);
+  const say = t => $('msg').textContent = t;
+
+  // ---- 패널 탭 ----
+  document.querySelectorAll('.ptabs button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.ptabs button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));
+    if (b.dataset.p!=='map'){ tool=null; document.querySelectorAll('.tool').forEach(x=>x.classList.remove('on')); }
+    $('board').classList.toggle('edit', b.dataset.p==='map' && !!tool);
+  });
+
+  // ---- 미션 ----
+  MISSIONS.forEach((m,i)=>{ const b=document.createElement('button'); b.className='tab'; b.textContent=m.name; b.onclick=()=>load(i); $('tabs').appendChild(b); });
+  function load(i){
+    mission=i; const m=MISSIONS[i];
+    grid=m.map.map(r=>r.split(''));
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++) if (grid[r][c]==='S'){ start={r,c}; grid[r][c]='.'; }
+    const rr = Object.assign({}, BASE, m.r);
+    RKEYS.forEach(k=>R[k].value=rr[k]);
+    R.eps.value=0.3; R.alpha.value=0.5; R.gamma.value=0.9;
+    sync(); computeDist();
+    document.querySelectorAll('.tab').forEach((b,j)=>b.classList.toggle('on',j===i));
+    $('question').innerHTML='💬 '+m.q;
+    reset(); say('▶ 훈련 시작을 눌러 보세요!');
+  }
+  function reset(){
+    Q=new Float64Array(N*N*4); visits=new Uint32Array(N*N);
+    history=[]; episodes=0; stop(); testing=false; newEp(false);
+    draw(); drawChart(); stats();
+  }
+  // 배터리까지 거리(벽 피해서) – 🧲 점수용
+  function computeDist(){
+    dist=new Array(N*N).fill(Infinity); const qu=[];
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++) if (grid[r][c]==='G'){ dist[r*N+c]=0; qu.push([r,c]); }
+    while (qu.length){ const [r,c]=qu.shift();
+      for (const [dr,dc] of ACTS){ const nr=r+dr,nc=c+dc;
+        if (nr<0||nr>=N||nc<0||nc>=N||grid[nr][nc]==='#') continue;
+        if (dist[nr*N+nc]>dist[r*N+c]+1){ dist[nr*N+nc]=dist[r*N+c]+1; qu.push([nr,nc]); } } }
+  }
+
+  // ---- Q-러닝 ----
+  const S=(r,c)=>r*N+c;
+  const maxQ=s=>Math.max(Q[s*4],Q[s*4+1],Q[s*4+2],Q[s*4+3]);
+  function best(s){ let m=-Infinity,o=[]; for(let a=0;a<4;a++){const x=Q[s*4+a]; if(x>m+1e-9){m=x;o=[a];} else if(Math.abs(x-m)<=1e-9)o.push(a);} return o; }
+  function newEp(test){
+    ep={r:start.r,c:start.c,steps:0,total:0,done:false,path:[[start.r,start.c]],stars:0,end:'',test,
+        seen:new Set([S(start.r,start.c)]), eaten:new Set()};
+  }
+  function step(){
+    if (ep.done) return;
+    const s=S(ep.r,ep.c);
+    let a;
+    if (!ep.test && Math.random()<v('eps')) a=Math.floor(Math.random()*4);
+    else { const b=best(s); a=b[Math.floor(Math.random()*b.length)]; }
+    let nr=ep.r+ACTS[a][0], nc=ep.c+ACTS[a][1], rew=v('step'), term=false;
+    if (nr<0||nr>=N||nc<0||nc>=N||grid[nr][nc]==='#'){ nr=ep.r; nc=ep.c; rew+=v('bump'); }
+    const s2=S(nr,nc), cell=grid[nr][nc];
+    if (cell==='G'){ rew+=v('goal'); term=true; ep.end='goal'; }
+    else if (cell==='X'){ rew+=v('trap'); term=true; ep.end='trap'; }
+    else if (cell==='*'){ rew+=v('star'); ep.stars++; }
+    else if (cell==='A' && !ep.eaten.has(s2)){ rew+=v('apple'); ep.eaten.add(s2); }
+    else if (cell==='W'){ rew+=v('water'); }
+    if (v('near') && isFinite(dist[s]) && isFinite(dist[s2])) rew += v('near')*(dist[s]-dist[s2]);
+    if (s2!==s && ep.seen.has(s2)) rew+=v('revisit');
+    ep.seen.add(s2);
+    ep.steps++;
+    const timeout = !term && ep.steps>=MAX_STEPS;
+    if (timeout) rew+=v('timeout');
+    if (!ep.test) Q[s*4+a]+=v('alpha')*(rew+(term?0:v("gamma")*maxQ(s2))-Q[s*4+a]);
+    visits[s2]++;
+    ep.r=nr; ep.c=nc; ep.total+=rew; ep.path.push([nr,nc]);
+    if (term || timeout || (ep.test && ep.stars>=6)){ if(!term) ep.end='timeout'; ep.done=true; finish(); }
+  }
+  function finish(){
+    ep.total=Math.round(ep.total*10)/10;
+    if (ep.test){
+      testing=false;
+      if (ep.end==='goal') say(`🎉 성공! ${ep.steps}걸음 만에 배터리 도착 (점수 ${ep.total})`);
+      else if (ep.end==='trap') say('🕳️ 실패… 구덩이에 빠졌어요. 더 훈련해요!');
+      else if (ep.stars>=6) say('⭐ 꼼수 발견! 배터리는 안 가고 별만 밟아요');
+      else say('😵 실패… 배터리를 못 찾았어요. 더 훈련해요!');
+      stats(); return;
+    }
+    episodes++; history.push({total:ep.total, ok:ep.end==='goal'});
+    if ($('decay').checked){ R.eps.value=Math.max(0.02, v('eps')*0.985).toFixed(2); sync(); }
+    if (speed<=1){
+      say(ep.end==='goal' ? `🔋 ${episodes}번째 판: 도착! (${ep.steps}걸음, 점수 ${ep.total})` :
+          ep.end==='trap' ? `🕳️ ${episodes}번째 판: 앗, 구덩이! (점수 ${ep.total})` :
+          ep.stars>5 ? `⭐ ${episodes}번째 판: 별만 ${ep.stars}번 밟다 끝났어요…` : `⏰ ${episodes}번째 판: 시간 초과 (점수 ${ep.total})`);
+    } else if (episodes%10===0){
+      const rec=history.slice(-20), ok=rec.filter(h=>h.ok).length;
+      say(`🏋️ ${episodes}판 훈련 중 · 최근 20판 중 ${ok}판 성공`);
+    }
+    stats(); if (speed<=1) drawChart(); newEp(false);
+  }
+
+  // ---- 루프 ----
+  function runEpisodes(n){ for(let k=0;k<n;k++){ const t=episodes+1; let g=0; while(episodes<t && g++<=MAX_STEPS) step(); } }
+  function loop(t){
+    if (testing){ if (t-last>200){ last=t; step(); draw(); stats(); } }
+    else if (running){
+      if (speed===0){ if (t-last>260){ last=t; step(); draw(); stats(); } }
+      else if (speed===1){ if (t-last>60){ last=t; step(); draw(); stats(); } }
+      else { runEpisodes(speed===2?1:15); draw(); drawChart(); }
+    }
+    requestAnimationFrame(loop);
+  }
+  function stop(){ running=false; $('btnAuto').textContent='▶ 훈련 시작'; }
+  $('btnAuto').onclick=()=>{ if(testing){testing=false;newEp(false);} running=!running; $('btnAuto').textContent=running?'⏸ 멈추기':'▶ 훈련 시작'; };
+  $('btnOne').onclick=()=>{ stop(); testing=false; if (ep.test||ep.done) newEp(false); runEpisodes(1); draw(); drawChart(); stats(); };
+  $('btnTest').onclick=()=>{ stop(); newEp(true); testing=true; say('🏁 배운 대로만 출발! (호기심 0)'); draw(); };
+  $('btnReset').onclick=()=>{ R.eps.value=0.3; sync(); reset(); say('🔄 로봇이 모든 걸 잊었어요. 처음부터!'); };
+  document.querySelectorAll('#speed button').forEach(b=>b.onclick=()=>{
+    speed=+b.dataset.s; document.querySelectorAll('#speed button').forEach(x=>x.classList.toggle('on',x===b));
+  });
+  $('showBrain').onchange=draw;
+
+  // ---- 맵 꾸미기 ----
+  document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{
+    tool = tool===b.dataset.t ? null : b.dataset.t;
+    document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('on',x.dataset.t===tool));
+    $('board').classList.toggle('edit', !!tool);
+  });
+  $('board').addEventListener('click', e=>{
+    if (!tool) return;
+    const rc=e.target.getBoundingClientRect();
+    const c=Math.floor((e.clientX-rc.left)/rc.width*N), r=Math.floor((e.clientY-rc.top)/rc.height*N);
+    if (r<0||r>=N||c<0||c>=N) return;
+    if (tool==='S'){ grid[r][c]='.'; start={r,c}; }
+    else { if (r===start.r&&c===start.c&&tool!=='.'){ say('출발점에는 놓을 수 없어요.'); return; } grid[r][c]=tool; }
+    computeDist(); testing=false; newEp(false); draw();
+  });
+
+  // ---- 그리기 ----
+  const bc=$('board'), bx=bc.getContext('2d'), W=bc.width, cs=W/N;
+  const EMO={G:'🔋',X:'🕳️','*':'⭐','#':'🧱',A:'🍎',W:'💧'};
+  const FILL={'.':'#ffffff','#':'#e9e4dc',G:'#c9f0e1',X:'#ffd9e2','*':'#fff3c4',A:'#ffe1d1',W:'#d6e9ff'};
+  const EF='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  function draw(){
+    const brain=$('showBrain').checked;
+    let lim=1; if(brain) for(let s=0;s<N*N;s++) if(visits[s]) lim=Math.max(lim,Math.abs(maxQ(s)));
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+      const k=grid[r][c], s=S(r,c);
+      bx.fillStyle=FILL[k]; bx.fillRect(c*cs,r*cs,cs,cs);
+      if (brain && k!=='#' && k!=='G' && k!=='X' && visits[s]){
+        const t=Math.max(-1,Math.min(1,maxQ(s)/lim));
+        bx.fillStyle= t>=0 ? `rgba(63,174,134,${.08+.5*t})` : `rgba(217,73,111,${.08-.5*t})`;
+        bx.fillRect(c*cs,r*cs,cs,cs);
+      }
+    }
+    bx.strokeStyle='#e6e8ef'; bx.lineWidth=2;
+    for (let i=0;i<=N;i++){ bx.beginPath(); bx.moveTo(i*cs,0); bx.lineTo(i*cs,W); bx.moveTo(0,i*cs); bx.lineTo(W,i*cs); bx.stroke(); }
+    bx.strokeStyle='#7b5fd6'; bx.setLineDash([6,5]); bx.lineWidth=3;
+    bx.strokeRect(start.c*cs+5,start.r*cs+5,cs-10,cs-10); bx.setLineDash([]);
+    bx.textAlign='center'; bx.textBaseline='middle';
+    bx.font=`${cs*.55}px ${EF}`;
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+      const k=grid[r][c], e=EMO[k]; if (!e) continue;
+      bx.globalAlpha = (k==='A' && ep.eaten.has(S(r,c))) ? .2 : 1;
+      bx.fillText(e,c*cs+cs/2,r*cs+cs/2+2);
+    }
+    bx.globalAlpha=1;
+    if (brain){
+      bx.fillStyle='rgba(45,49,66,.75)';
+      for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+        const s=S(r,c), k=grid[r][c]; if (k==='#'||k==='G'||k==='X'||!visits[s]) continue;
+        const b=best(s); if (b.length===4) continue;
+        bx.font=`bold ${cs*.36}px sans-serif`; bx.fillText(ARROW[b[0]],c*cs+cs/2,r*cs+cs/2-6);
+        bx.font=`${cs*.19}px sans-serif`; bx.fillText(maxQ(s).toFixed(1),c*cs+cs/2,r*cs+cs*.82);
+      }
+    }
+    const p=ep.path.slice(-40);
+    bx.strokeStyle=ep.test?'rgba(201,154,0,.75)':'rgba(59,123,214,.35)'; bx.lineWidth=6; bx.lineCap='round'; bx.lineJoin='round';
+    bx.beginPath(); p.forEach(([r,c],i)=>{const x=c*cs+cs/2,y=r*cs+cs/2; i?bx.lineTo(x,y):bx.moveTo(x,y);}); bx.stroke();
+    bx.font=`${cs*.62}px ${EF}`; bx.fillText('🤖',ep.c*cs+cs/2,ep.r*cs+cs/2+2);
+  }
+
+  const cc=$('chart'), cx=cc.getContext('2d');
+  function drawChart(){
+    const dpr=window.devicePixelRatio||1, rect=cc.getBoundingClientRect();
+    cc.width=Math.max(50,rect.width*dpr); cc.height=Math.max(30,rect.height*dpr);
+    cx.setTransform(dpr,0,0,dpr,0,0);
+    const w=rect.width, h=rect.height, pad=30;
+    cx.clearRect(0,0,w,h);
+    cx.font='12px "Gowun Dodum",sans-serif'; cx.fillStyle='#6b7080'; cx.textAlign='left';
+    const d=history.slice(-150);
+    if (d.length<2){ cx.fillText('훈련을 시작하면 그래프가 그려져요',pad,h/2); return; }
+    let lo=Math.min(0,...d.map(x=>x.total)), hi=Math.max(1,...d.map(x=>x.total)), sp=hi-lo||1;
+    const X=i=>pad+(w-pad-6)*i/(d.length-1), Y=v=>6+(h-14)*(1-(v-lo)/sp);
+    cx.strokeStyle='#e6e8ef'; cx.lineWidth=1; cx.beginPath(); cx.moveTo(pad,Y(0)); cx.lineTo(w-6,Y(0)); cx.stroke();
+    cx.fillText('0',8,Y(0)+4); cx.fillText(String(Math.round(hi)),4,Y(hi)+8); if (lo<0) cx.fillText(String(Math.round(lo)),4,Y(lo));
+    cx.strokeStyle='#c4b5f5'; cx.lineWidth=1.5; cx.beginPath();
+    d.forEach((p,i)=>i?cx.lineTo(X(i),Y(p.total)):cx.moveTo(X(i),Y(p.total))); cx.stroke();
+    cx.strokeStyle='#e2733f'; cx.lineWidth=3; cx.beginPath();
+    d.forEach((p,i)=>{const s=d.slice(Math.max(0,i-9),i+1),m=s.reduce((a,b)=>a+b.total,0)/s.length; i?cx.lineTo(X(i),Y(m)):cx.moveTo(X(i),Y(m));}); cx.stroke();
+  }
+  window.addEventListener('resize',drawChart);
+
+  function stats(){
+    $('sEp').textContent=episodes;
+    const rec=history.slice(-20);
+    $('sRate').textContent=rec.length?`${rec.filter(h=>h.ok).length}/${rec.length}`:'-';
+    $('sScore').textContent=Math.round(ep.total*10)/10;
+    $('sSteps').textContent=ep.steps;
+  }
+
+  load(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
